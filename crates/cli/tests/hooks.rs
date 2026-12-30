@@ -29,6 +29,8 @@ fn start_gives_a_short_summary_only_where_a_board_exists() {
     let (ok, out, _) = run(d, d, &["hook", "start"], &input);
     assert!(ok && out.contains("Item number 0") && out.contains("more"));
     assert!(out.len() < 2500, "{} bytes", out.len());
+    let (_, with_bom, _) = run(d, d, &["hook", "start"], &format!("\u{feff}{input}"));
+    assert_eq!(with_bom, out);
 }
 
 #[test]

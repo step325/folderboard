@@ -2,6 +2,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, Webv
 
 use crate::config::{Bounds, Widget};
 use crate::error::AppError;
+use crate::platform::{attach_to_desktop, BROWSER_ARGS};
 use crate::store::Store;
 
 const SIZE: (f64, f64) = (340.0, 480.0);
@@ -39,7 +40,7 @@ pub fn add_or_report(app: &AppHandle) {
     }
 }
 
-fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
+pub fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
     let step = f64::from(widget.id % 8) * 32.0;
     let window = WebviewWindowBuilder::new(app, label(widget.id), WebviewUrl::App("index.html".into()))
         .title("Folderboard")
@@ -52,12 +53,15 @@ fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
         .inner_size(SIZE.0, SIZE.1)
         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
         .position(60.0 + step, 60.0 + step)
+        .additional_browser_args(BROWSER_ARGS)
+        .focused(false)
         .visible(false)
         .build()?;
     if let Some(b) = widget.bounds.filter(|b| is_reachable(&window, *b)) {
         window.set_size(PhysicalSize::new(b.width, b.height))?;
         window.set_position(PhysicalPosition::new(b.x, b.y))?;
     }
+    attach_to_desktop(&window);
     window.show()?;
     Ok(())
 }

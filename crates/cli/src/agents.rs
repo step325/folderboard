@@ -47,10 +47,10 @@ fn plan(install: bool) -> Result<Vec<Change>, CliError> {
     let mut changes = Vec::new();
     if claude.is_dir() {
         changes.push(text_file(claude.join("skills/folderboard/SKILL.md"), SKILL, install));
-        changes.extend(hooks_file(claude.join("settings.json"), &exe, install)?);
+        changes.extend(hooks_file(claude.join("settings.json"), &in_shell(&exe, cfg!(windows)), install)?);
     }
     if codex.is_dir() {
-        changes.extend(hooks_file(codex.join("hooks.json"), &exe, install)?);
+        changes.extend(hooks_file(codex.join("hooks.json"), &in_shell(&exe, false), install)?);
     }
     if codex.is_dir() || opencode.is_dir() {
         changes.push(text_file(home.join(".agents/skills/folderboard/SKILL.md"), SKILL, install));
@@ -70,13 +70,23 @@ fn text_file(path: PathBuf, content: &str, install: bool) -> Change {
     Change { path, content: install.then(|| content.to_owned()) }
 }
 
-/// Forward slashes work in every Windows shell that agents use; backslashes do not.
 fn executable() -> Result<String, CliError> {
-    let path = std::env::current_exe()?.display().to_string();
-    Ok(if cfg!(windows) { path.replace('\\', "/") } else { path })
+    Ok(std::env::current_exe()?.display().to_string())
 }
 
-fn hooks_file(path: PathBuf, exe: &str, install: bool) -> Result<Option<Change>, CliError> {
+/// The program as typed in the shell that runs an agent's hooks. On Windows, Claude Code
+/// uses Git Bash, which drops backslashes; Codex uses the system shell, where cmd does not
+/// accept forward slashes.
+fn in_shell(exe: &str, bash: bool) -> String {
+    let exe = if bash { exe.replace('\\', "/") } else { exe.to_owned() };
+    if exe.contains(' ') {
+        format!("\"{exe}\"")
+    } else {
+        exe
+    }
+}
+
+fn hooks_file(path: PathBuf, program: &str, install: bool) -> Result<Option<Change>, CliError> {
     let existed = path.exists();
     if !existed && !install {
         return Ok(None);
@@ -85,7 +95,7 @@ fn hooks_file(path: PathBuf, exe: &str, install: bool) -> Result<Option<Change>,
     let mut root: Value =
         serde_json::from_str(&source).map_err(|source| CliError::Settings { path: path.clone(), source })?;
     let before = root.clone();
-    edit_hooks(&mut root, exe, install).ok_or_else(|| CliError::Structure(path.clone()))?;
+    edit_hooks(&mut root, program, install).ok_or_else(|| CliError::Structure(path.clone()))?;
     if root == before {
         return Ok(None);
     }
@@ -103,10 +113,9 @@ fn is_ours(group: &Value) -> bool {
 }
 
 /// Rewrites only our own entries; `None` when the file is not shaped as expected.
-fn edit_hooks(root: &mut Value, exe: &str, install: bool) -> Option<()> {
+fn edit_hooks(root: &mut Value, program: &str, install: bool) -> Option<()> {
     let root = root.as_object_mut()?;
     let hooks = root.entry("hooks").or_insert_with(|| json!({})).as_object_mut()?;
-    let program = if exe.contains(' ') { format!("\"{exe}\"") } else { exe.to_owned() };
     for (event, args) in EVENTS {
         let groups = hooks.entry(event).or_insert_with(|| json!([])).as_array_mut()?;
         groups.retain(|g| !is_ours(g));
@@ -150,9 +159,9 @@ fn write(change: &Change) -> Result<(), CliError> {
     let path = &change.path;
     let Some(content) = &change.content else {
         fs::remove_file(path).map_err(io(path))?;
-        // Only succeeds on the folder we created, once it is empty.
+        // Removes our folder and its parent only if nothing else is in them.
         if let Some(dir) = path.parent().filter(|d| d.ends_with("folderboard")) {
-            let _ = fs::remove_dir(dir);
+            let _ = fs::remove_dir(dir).and_then(|()| dir.parent().map_or(Ok(()), fs::remove_dir));
         }
         return Ok(());
     };
@@ -161,4 +170,16 @@ fn write(change: &Change) -> Result<(), CliError> {
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir).map_err(io(dir))?;
     Ok(replace(path, content)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn program_is_written_for_the_shell_that_runs_it() {
+        assert_eq!(in_shell(r"C:\Apps\fb.exe", true), "C:/Apps/fb.exe");
+        assert_eq!(in_shell(r"C:\Apps\fb.exe", false), r"C:\Apps\fb.exe");
+        assert_eq!(in_shell(r"C:\My Apps\fb.exe", true), "\"C:/My Apps/fb.exe\"");
+    }
 }

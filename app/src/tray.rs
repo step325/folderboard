@@ -7,9 +7,7 @@ use crate::error::AppError;
 use crate::windows;
 
 fn italian() -> bool {
-    let vars = ["LC_ALL", "LC_MESSAGES", "LANG"];
-    let set = vars.iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty());
-    set.is_some_and(|v| v.starts_with("it"))
+    sys_locale::get_locale().is_some_and(|l| l.to_lowercase().starts_with("it"))
 }
 
 /// Tray icon: the only control that is always reachable, whatever covers the desktop.

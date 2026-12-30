@@ -31,7 +31,8 @@ pub fn run(event: HookEvent) {
     if std::io::stdin().read_to_string(&mut input).is_err() {
         return;
     }
-    let Ok(data) = serde_json::from_str::<Event>(&input) else { return };
+    // PowerShell may put a byte order mark in front of piped text.
+    let Ok(data) = serde_json::from_str::<Event>(input.trim_start_matches('\u{feff}')) else { return };
     let Ok(board) = find_board(&data.cwd) else { return };
     let output = match event {
         HookEvent::Start => start(&data, &board),

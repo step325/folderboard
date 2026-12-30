@@ -82,6 +82,8 @@ and put what only the user or the client can do under `me` or `client`. Run `fol
 
 - On Wayland the widgets run through XWayland, because Wayland does not let apps stay below other windows.
 - macOS is not supported.
+- On Windows, the widgets use WebView2, which may contact Microsoft on its own. Folderboard itself sends nothing.
+- `folderboard` looks for `BOARD.md` in parent folders too, and skips boards owned by other users. Windows does not get that owner check: outside your home folder, only the folders up to the one with `.git` are searched.
 
 The board summary is passed to your agent as text. As with `AGENTS.md`, check it before working in a repository you do not trust.
 
