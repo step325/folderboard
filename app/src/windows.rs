@@ -2,6 +2,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, Webv
 
 use crate::config::{Bounds, Widget};
 use crate::error::AppError;
+use crate::layout::free_spot;
 use crate::platform::BROWSER_ARGS;
 use crate::store::Store;
 
@@ -9,6 +10,8 @@ const SIZE: (f64, f64) = (340.0, 480.0);
 const MIN_SIZE: (f64, f64) = (260.0, 180.0);
 /// How much of a widget must be on a screen for it to stay where it was.
 const GRIP: i32 = 60;
+/// Space around a new widget; at the top it also clears a panel.
+const GAP: f64 = 40.0;
 
 pub fn label(id: u32) -> String {
     format!("widget-{id}")
@@ -30,6 +33,8 @@ pub fn open_all(app: &AppHandle) -> Result<(), AppError> {
 }
 
 pub fn add(app: &AppHandle) -> Result<(), AppError> {
+    // Fresh positions, so the new widget finds a free place.
+    remember_bounds(app);
     let widget = app.state::<Store>().update(|c| c.add())?;
     open(app, &widget)
 }
@@ -41,7 +46,6 @@ pub fn add_or_report(app: &AppHandle) {
 }
 
 pub fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
-    let step = f64::from(widget.id % 8) * 32.0;
     let window = WebviewWindowBuilder::new(app, label(widget.id), WebviewUrl::App("index.html".into()))
         .title("Folderboard")
         .decorations(false)
@@ -52,7 +56,6 @@ pub fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
         .visible_on_all_workspaces(true)
         .inner_size(SIZE.0, SIZE.1)
         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
-        .position(60.0 + step, 60.0 + step)
         .additional_browser_args(BROWSER_ARGS)
         .focused(false)
         // Windows: `show_desktop` turns this on once the widget has loaded, because loading
@@ -63,6 +66,14 @@ pub fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
     if let Some(b) = widget.bounds.filter(|b| is_reachable(&window, *b)) {
         window.set_size(PhysicalSize::new(b.width, b.height))?;
         window.set_position(PhysicalPosition::new(b.x, b.y))?;
+    } else if let Some(monitor) = window.primary_monitor()?.or(window.available_monitors()?.into_iter().next()) {
+        let others: Vec<Bounds> = app.state::<Store>().widgets().iter().filter_map(|w| w.bounds).collect();
+        let (origin, area) = (monitor.position(), monitor.size());
+        // Not the size of the window itself: on Linux it is zero until the window is shown.
+        let pixels = |length: f64| (length * monitor.scale_factor()).round() as u32;
+        let screen = Bounds { x: origin.x, y: origin.y, width: area.width, height: area.height };
+        let (x, y) = free_spot(screen, (pixels(SIZE.0), pixels(SIZE.1)), pixels(GAP), &others);
+        window.set_position(PhysicalPosition::new(x, y))?;
     }
     window.show()?;
     if cfg!(windows) {

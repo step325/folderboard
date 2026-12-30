@@ -32,9 +32,11 @@ mod system {
     use std::time::{Duration, Instant};
 
     use tauri::{AppHandle, Manager, WebviewWindow};
+    use windows::core::w;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetForegroundWindow, GetWindow, GetWindowThreadProcessId, IsWindowVisible, GW_HWNDPREV,
+        FindWindowW, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowThreadProcessId, IsWindowVisible,
+        SetWindowPos, GW_HWNDPREV, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     };
 
     use super::{should_raise, Foreground};
@@ -57,11 +59,15 @@ mod system {
                         *ready = window.set_focusable(true).is_ok();
                     }
                 }
-                let covered = windows.values().any(is_covered);
-                let next = should_raise(raised, covered, foreground());
+                let foreground = foreground();
+                // Looking through the window order is the costly part: only with the desktop active.
+                let is_behind = |w: &WebviewWindow| foreground == Foreground::Desktop && is_covered(w);
+                let next = should_raise(raised, windows.values().any(is_behind), foreground);
                 if next != raised {
                     windows.values().for_each(|w| place(w, next));
                     raised = next;
+                } else if raised {
+                    windows.values().filter(|w| is_behind(w)).for_each(insist);
                 }
             }
         });
@@ -75,6 +81,21 @@ mod system {
         };
         if let Err(e) = result {
             eprintln!("folderboard: {e}");
+        }
+    }
+
+    /// Windows silently ignores "topmost" for the widget that was active last. Placing it right
+    /// after a window that is already topmost, as the taskbar always is, has the same effect.
+    fn insist(window: &WebviewWindow) {
+        let Ok(hwnd) = window.hwnd() else { return };
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        // SAFETY: plain calls on window handles, which Windows validates.
+        unsafe {
+            // A failure needs no handling: the next check finds the widget still covered.
+            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
+            if let Ok(taskbar) = FindWindowW(w!("Shell_TrayWnd"), None) {
+                let _ = SetWindowPos(hwnd, Some(taskbar), 0, 0, 0, 0, flags);
+            }
         }
     }
 

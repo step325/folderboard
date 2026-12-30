@@ -4,6 +4,7 @@
 mod commands;
 mod config;
 mod error;
+mod layout;
 mod platform;
 #[cfg(any(windows, test))]
 mod show_desktop;
