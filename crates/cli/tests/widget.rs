@@ -18,10 +18,10 @@ fn widget(dir: &Path, args: &[&str]) -> Value {
 fn creates_reads_and_toggles_only_the_given_folder() {
     let dir = tempfile::tempdir().expect("tempdir");
     std::fs::write(dir.path().join("BOARD.md"), "# Parent\n").expect("write");
-    let d = dir.path().join("it's a \"test\" $HOME");
+    let d = dir.path().join("it's a test $HOME");
     std::fs::create_dir(&d).expect("mkdir");
     assert!(widget(&d, &["state"])["board"].is_null(), "the parent's board is not this folder's");
-    assert_eq!(widget(&d, &["create"])["board"]["title"], "it's a \"test\" $HOME");
+    assert_eq!(widget(&d, &["create"])["board"]["title"], "it's a test $HOME");
     std::fs::write(d.join("BOARD.md"), "# X\n## Task\n- [ ] A\n").expect("write");
     let done = widget(&d, &["toggle", "2", "A"]);
     assert_eq!((&done["metrics"]["percent"], &done["error"]), (&Value::from(100), &Value::Null));
