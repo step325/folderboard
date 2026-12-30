@@ -34,20 +34,27 @@ mod system {
     use tauri::{AppHandle, Manager, WebviewWindow};
     use windows::core::w;
     use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow;
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowThreadProcessId, IsWindowVisible,
-        SetWindowPos, GW_HWNDPREV, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        CreateWindowExW, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowThreadProcessId, IsWindowVisible,
+        SetWindowPos, GW_HWNDPREV, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOOLWINDOW, WS_POPUP,
     };
 
     use super::{should_raise, Foreground};
 
     const EVERY: Duration = Duration::from_millis(200);
     const LOADING: Duration = Duration::from_secs(3);
+    /// Then a covered widget is left alone.
+    const MAX_ATTEMPTS: u32 = 5;
 
     /// Follows the desktop from a thread of its own; each check is a few cheap calls.
+    ///
+    /// Must be called from the main thread, which owns the widgets.
     pub fn start(app: AppHandle) {
+        let stand_in = StandIn::create();
         thread::spawn(move || {
             let mut raised = false;
+            let mut attempts = 0;
             let mut opened: HashMap<String, (Instant, bool)> = HashMap::new();
             loop {
                 thread::sleep(EVERY);
@@ -64,9 +71,14 @@ mod system {
                 let is_behind = |w: &WebviewWindow| foreground == Foreground::Desktop && is_covered(w);
                 let next = should_raise(raised, windows.values().any(is_behind), foreground);
                 if next != raised {
+                    if next {
+                        stand_in.take_over(&app);
+                    }
                     windows.values().for_each(|w| place(w, next));
-                    raised = next;
-                } else if raised {
+                    (raised, attempts) = (next, 0);
+                } else if raised && attempts < MAX_ATTEMPTS && windows.values().any(is_behind) {
+                    attempts += 1;
+                    stand_in.take_over(&app);
                     windows.values().filter(|w| is_behind(w)).for_each(insist);
                 }
             }
@@ -84,19 +96,41 @@ mod system {
         }
     }
 
-    /// Windows silently ignores "topmost" for the widget that was active last. Placing it right
-    /// after a window that is already topmost, as the taskbar always is, has the same effect.
+    /// An invisible window that takes the place of the last used widget as the active window of
+    /// this program. Windows keeps that role also while another program has the keyboard, and
+    /// silently refuses to make the window that holds it topmost while the desktop is shown.
+    #[derive(Clone, Copy)]
+    struct StandIn(isize);
+
+    impl StandIn {
+        fn create() -> Self {
+            // SAFETY: a plain window of a system class, never shown, that lives as long as the program.
+            let window = unsafe {
+                let (style, x, y) = (WS_POPUP, 0, 0);
+                CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), w!(""), style, x, y, 0, 0, None, None, None, None)
+            };
+            Self(window.map_or(0, |hwnd| hwnd.0 as isize))
+        }
+
+        /// Does not touch the keyboard: `SetActiveWindow` acts only within this program unless
+        /// it is in the foreground, and here the desktop is.
+        fn take_over(self, app: &AppHandle) {
+            let result = app.run_on_main_thread(move || {
+                // SAFETY: the window was created on this thread; if that failed, null is refused.
+                let _ = unsafe { SetActiveWindow(HWND(self.0 as *mut _)) };
+            });
+            if let Err(e) = result {
+                eprintln!("folderboard: {e}");
+            }
+        }
+    }
+
+    /// Another try for a widget still covered; a failure shows at the next check.
     fn insist(window: &WebviewWindow) {
         let Ok(hwnd) = window.hwnd() else { return };
         let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-        // SAFETY: plain calls on window handles, which Windows validates.
-        unsafe {
-            // A failure needs no handling: the next check finds the widget still covered.
-            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
-            if let Ok(taskbar) = FindWindowW(w!("Shell_TrayWnd"), None) {
-                let _ = SetWindowPos(hwnd, Some(taskbar), 0, 0, 0, 0, flags);
-            }
-        }
+        // SAFETY: a plain call on a window handle, which Windows validates.
+        let _ = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
     }
 
     fn foreground() -> Foreground {

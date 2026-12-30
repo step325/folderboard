@@ -1,22 +1,24 @@
 use crate::config::Bounds;
 
-/// Top left corner for a new widget: the first place, column by column, that covers no other
-/// widget. On a full screen it goes back to the first one.
+/// Top left corner for a new widget: the leftmost, then highest, place on the screen that
+/// covers no other widget. On a full screen it is the top left one.
 pub fn free_spot(screen: Bounds, size: (u32, u32), gap: u32, others: &[Bounds]) -> (i32, i32) {
-    let at = |origin: i32, offset: u32| origin.saturating_add_unsigned(offset);
-    let offsets = |length: u32, size: u32| {
-        let last = length.saturating_sub(size + gap).max(gap);
-        (gap..=last).step_by((size + gap) as usize)
+    let after = |start: i32, length: u32| start.saturating_add_unsigned(length.saturating_add(gap));
+    let first = (after(screen.x, 0), after(screen.y, 0));
+    // The corner of a free place always lines up with the screen edge or with another widget.
+    let mut xs: Vec<i32> = others.iter().map(|o| after(o.x, o.width)).chain([first.0]).collect();
+    let mut ys: Vec<i32> = others.iter().map(|o| after(o.y, o.height)).chain([first.1]).collect();
+    xs.sort_unstable();
+    ys.sort_unstable();
+    let fits = |spot: Bounds| {
+        spot.x >= first.0
+            && spot.y >= first.1
+            && after(spot.x, spot.width) <= screen.x.saturating_add_unsigned(screen.width)
+            && after(spot.y, spot.height) <= screen.y.saturating_add_unsigned(screen.height)
     };
-    for dx in offsets(screen.width, size.0) {
-        for dy in offsets(screen.height, size.1) {
-            let spot = Bounds { x: at(screen.x, dx), y: at(screen.y, dy), width: size.0, height: size.1 };
-            if !others.iter().any(|o| overlap(spot, *o)) {
-                return (spot.x, spot.y);
-            }
-        }
-    }
-    (at(screen.x, gap), at(screen.y, gap))
+    let spots = xs.iter().flat_map(|x| ys.iter().map(|y| Bounds { x: *x, y: *y, width: size.0, height: size.1 }));
+    let free = spots.into_iter().find(|s| fits(*s) && !others.iter().any(|o| overlap(*s, *o)));
+    free.map_or(first, |s| (s.x, s.y))
 }
 
 fn overlap(a: Bounds, b: Bounds) -> bool {
@@ -44,6 +46,15 @@ mod tests {
             placed.push(new);
         }
         assert_eq!(free_spot(SCREEN, size, 40, &placed), (1960, 40), "full");
+    }
+
+    #[test]
+    fn a_moved_widget_does_not_hide_the_space_around_it() {
+        // In the way of every place of a fixed grid, yet there is room on its right.
+        let moved = Bounds { x: 2100, y: 200, width: 1000, height: 700 };
+        assert_eq!(free_spot(SCREEN, (340, 480), 40, &[moved]), (3140, 40));
+        let elsewhere = Bounds { x: 100, ..moved };
+        assert_eq!(free_spot(SCREEN, (340, 480), 40, &[elsewhere]), (1960, 40), "another monitor");
     }
 
     #[test]
