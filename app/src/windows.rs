@@ -55,6 +55,9 @@ pub fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
         .position(60.0 + step, 60.0 + step)
         .additional_browser_args(BROWSER_ARGS)
         .focused(false)
+        // On Windows, a widget that becomes the active window after Win+D stops the second
+        // Win+D from bringing the other windows back. Clicks work without activation.
+        .focusable(!cfg!(windows))
         .visible(false)
         .build()?;
     if let Some(b) = widget.bounds.filter(|b| is_reachable(&window, *b)) {

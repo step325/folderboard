@@ -159,9 +159,12 @@ fn write(change: &Change) -> Result<(), CliError> {
     let path = &change.path;
     let Some(content) = &change.content else {
         fs::remove_file(path).map_err(io(path))?;
-        // Removes our folder and its parent only if nothing else is in them.
-        if let Some(dir) = path.parent().filter(|d| d.ends_with("folderboard")) {
-            let _ = fs::remove_dir(dir).and_then(|()| dir.parent().map_or(Ok(()), fs::remove_dir));
+        // Then the folders `install` may have created, as long as nothing else is in them.
+        let ours = |d: &&Path| ["folderboard", "skills", ".agents"].iter().any(|name| d.ends_with(name));
+        for dir in path.ancestors().skip(1).take_while(ours) {
+            if fs::remove_dir(dir).is_err() {
+                break;
+            }
         }
         return Ok(());
     };

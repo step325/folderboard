@@ -74,12 +74,17 @@ test("empty states offer the next step in the user's language", () => {
   expect(root.querySelector(".primary")?.textContent).toBe("Create BOARD.md")
 })
 
-test("menu opens, closes with Escape and changes colour", () => {
+test("menu opens, closes with Escape or a click elsewhere, and changes colour", () => {
   const setColor = vi.fn()
   draw(sample(), { setColor })
   const more = root.querySelector<HTMLButtonElement>(".more")
   more?.click()
   root.querySelector(".menu")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+  expect(root.querySelector(".menu")).toBeNull()
+  more?.click()
+  root.querySelector(".menu")?.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+  expect(root.querySelector(".menu")).not.toBeNull()
+  root.querySelector(".content")?.dispatchEvent(new Event("pointerdown", { bubbles: true }))
   expect(root.querySelector(".menu")).toBeNull()
   more?.click()
   root.querySelector<HTMLButtonElement>(".swatch.coral")?.click()

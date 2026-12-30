@@ -38,6 +38,8 @@ fn previews_by_default_then_installs_and_uninstalls_cleanly() {
     let before: serde_json::Value = serde_json::from_str(SETTINGS).expect("json");
     assert_eq!(after, before);
     assert!(!h.join(".claude/skills").exists());
+    assert!(!h.join(".agents").exists());
+    assert!(h.join(".claude").is_dir() && h.join(".codex").is_dir());
 }
 
 #[test]
