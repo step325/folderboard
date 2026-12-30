@@ -28,12 +28,12 @@ function message(text: string, t: Text): HTMLElement {
 function header(name: string, view: View, t: Text, on: Handlers): HTMLElement {
   const box = el("header", { "data-tauri-drag-region": true })
   const title = el("h1", { "data-tauri-drag-region": true, title: view.folder ?? "" }, name)
-  // Needed where the window never gets the keyboard, so Escape cannot close the menu.
   const outside = (e: Event) => {
     if (!(e.target instanceof Node && box.contains(e.target))) close()
   }
   const close = () => {
     document.removeEventListener("pointerdown", outside)
+    window.removeEventListener("blur", close)
     box.querySelector(".menu")?.remove()
     more.setAttribute("aria-expanded", "false")
     more.focus()
@@ -42,6 +42,7 @@ function header(name: string, view: View, t: Text, on: Handlers): HTMLElement {
     box.append(renderMenu(t, view.color, view.board !== null, on, close))
     more.setAttribute("aria-expanded", "true")
     document.addEventListener("pointerdown", outside)
+    window.addEventListener("blur", close)
     box.querySelector<HTMLElement>(".menu button")?.focus()
   }
   const more = button("", () => (box.querySelector(".menu") ? close() : open()), {

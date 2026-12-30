@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, Webv
 
 use crate::config::{Bounds, Widget};
 use crate::error::AppError;
-use crate::platform::{attach_to_desktop, BROWSER_ARGS};
+use crate::platform::BROWSER_ARGS;
 use crate::store::Store;
 
 const SIZE: (f64, f64) = (340.0, 480.0);
@@ -55,8 +55,8 @@ pub fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
         .position(60.0 + step, 60.0 + step)
         .additional_browser_args(BROWSER_ARGS)
         .focused(false)
-        // On Windows, a widget that becomes the active window after Win+D stops the second
-        // Win+D from bringing the other windows back. Clicks work without activation.
+        // Windows: `show_desktop` turns this on once the widget has loaded, because loading
+        // the page would otherwise take the keyboard from the window in use.
         .focusable(!cfg!(windows))
         .visible(false)
         .build()?;
@@ -64,8 +64,12 @@ pub fn open(app: &AppHandle, widget: &Widget) -> Result<(), AppError> {
         window.set_size(PhysicalSize::new(b.width, b.height))?;
         window.set_position(PhysicalPosition::new(b.x, b.y))?;
     }
-    attach_to_desktop(&window);
     window.show()?;
+    if cfg!(windows) {
+        // Showing a window there puts it in front, so it has to go back down.
+        window.set_always_on_bottom(false)?;
+        window.set_always_on_bottom(true)?;
+    }
     Ok(())
 }
 

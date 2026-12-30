@@ -56,7 +56,11 @@ pub async fn toggle(
 #[tauri::command]
 pub async fn choose_folder(app: AppHandle, window: WebviewWindow, store: State<'_, Store>) -> Result<View, AppError> {
     let id = windows::id_of(&window)?;
-    let picked = app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok());
+    let dialog = app.dialog().file();
+    // Without an owner, Windows may open the dialog behind the window in use.
+    #[cfg(windows)]
+    let dialog = dialog.set_parent(&window);
+    let picked = dialog.blocking_pick_folder().and_then(|p| p.into_path().ok());
     if let Some(path) = picked {
         store.edit(id, |w| w.folder = Some(path))?;
     }

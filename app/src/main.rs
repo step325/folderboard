@@ -5,6 +5,8 @@ mod commands;
 mod config;
 mod error;
 mod platform;
+#[cfg(any(windows, test))]
+mod show_desktop;
 mod store;
 mod tray;
 mod watch;
@@ -35,6 +37,8 @@ fn main() {
             tray::build(app.handle())?;
             windows::open_all(app.handle())?;
             watch::start(app.handle().clone());
+            #[cfg(windows)]
+            show_desktop::start(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!());
