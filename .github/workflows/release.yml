@@ -1,0 +1,107 @@
+# Builds the packages and puts them in a draft release. Publishing the draft creates the tag.
+name: Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    # The oldest supported system: programs built here also run on newer ones.
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Linux libraries
+        run: |
+          apt-get update
+          apt-get install -y build-essential ca-certificates curl file git pkg-config xvfb xz-utils zip \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.94"
+      - run: npm ci
+      - run: npx tauri build --ci -- --locked
+      - name: Collect the files
+        run: |
+          mkdir -p out/folderboard
+          cp target/release/bundle/deb/*.deb target/release/bundle/rpm/*.rpm out/
+          cp target/release/folderboard target/release/folderboard-app LICENSE README.md app/icons/icon.png out/folderboard/
+          version=$(target/release/folderboard --version | cut -d' ' -f2)
+          tar -C out -czf "out/folderboard-$version-linux-x64.tar.gz" folderboard
+          rm -r out/folderboard
+          (cd plasmoid && zip -r "../out/folderboard-$version.plasmoid" metadata.json contents)
+      - name: Install the package and start it
+        run: |
+          apt-get install -y ./out/*.deb
+          folderboard --version
+          status=0
+          timeout 15 xvfb-run -a dbus-run-session /usr/bin/folderboard-app || status=$?
+          test "$status" -eq 124
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: out/
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2025
+    env:
+      # No separate Visual C++ runtime to install.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.94"
+      - run: npm ci
+      - run: npx tauri build --ci -- --locked
+      - name: Collect the files
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item target/release/bundle/nsis/*-setup.exe out/
+          $version = (target/release/folderboard.exe --version).Split(' ')[1]
+          Compress-Archive target/release/folderboard.exe, LICENSE "out/folderboard-$version-command-windows-x64.zip"
+      - name: Install, start and uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process (Get-Item out/*-setup.exe) -ArgumentList '/S' -Wait
+          $dir = "$env:LOCALAPPDATA/Folderboard"
+          $app = Start-Process "$dir/folderboard-app.exe" -PassThru
+          Start-Sleep 10
+          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)" }
+          Stop-Process $app
+          Start-Sleep 2
+          Start-Process "$dir/uninstall.exe" -ArgumentList '/S' -Wait
+          Start-Sleep 5
+          if (Test-Path "$dir/folderboard-app.exe") { throw 'The uninstaller left the app behind' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: out/
+          if-no-files-found: error
+  draft:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          pattern: release-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version app/tauri.conf.json)
+          (cd out && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          gh release create "v$version" out/* --draft --target "$GITHUB_SHA" --title "Folderboard $version" --notes ""

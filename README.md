@@ -42,16 +42,27 @@ Totals, days left and delays are calculated by the widget and never written to t
 
 ## Install
 
-There are no packages yet for the first version: [build from source](#build).
+Download the file for your system from the [latest release](https://github.com/step325/folderboard/releases/latest):
+
+| System | File | Contents |
+|---|---|---|
+| Windows 10 and 11 | `…-setup.exe` | The widgets |
+| Windows 10 and 11 | `…-command-windows-x64.zip` | The `folderboard` command: put it in a folder on your `PATH` |
+| Debian 12, Ubuntu 22.04 or later | `.deb` | The widgets and the command |
+| Fedora | `.rpm` | The widgets and the command |
+| Other Linux | `…-linux-x64.tar.gz` | The same two programs; they need WebKitGTK 4.1 and `libayatana-appindicator` |
+| KDE Plasma 6 | `.plasmoid` | The [Plasma widget](#kde-plasma) |
+
+The programs are not signed, so Windows may warn you the first time: choose *More info*, then *Run anyway*. `SHA256SUMS` lets you check the downloads.
 
 Start `folderboard-app` and pick a folder. The menu on each widget adds more widgets, changes the folder or the colour. Drag a widget by its tab, resize it from the bottom right corner. The tray icon has *Start at login*, which is off by default.
 
 ### KDE Plasma
 
-There is also a native Plasma 6 widget, which you add from *Add or Manage Widgets* like any other. It needs the `folderboard` command (see [Build](#build)).
+There is also a native Plasma 6 widget, which you add from *Add or Manage Widgets* like any other. It needs the `folderboard` command.
 
 ```sh
-kpackagetool6 -t Plasma/Applet -i plasmoid    # use -u to update
+kpackagetool6 -t Plasma/Applet -i folderboard-*.plasmoid    # use -u to update
 ```
 
 ## Use it with your agent
@@ -97,12 +108,12 @@ The board summary is passed to your agent as text. As with `AGENTS.md`, check it
 
 ## Build
 
-You need Rust 1.94, Node 22 or later, the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and the Tauri CLI (`cargo install tauri-cli --version "^2"`).
+You need Rust 1.94, Node 22 or later and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 npm ci
 cargo install --path crates/cli   # the folderboard command
-cargo tauri build                 # the widgets, in target/release
+npx tauri build                   # the widgets, in target/release
 ```
 
 Tests: `./tests/run_all_tests.sh`
