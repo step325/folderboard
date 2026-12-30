@@ -24,7 +24,15 @@ pub fn state_dir() -> Result<PathBuf, BoardError> {
 #[cfg(unix)]
 mod os {
     use super::{fs, Metadata};
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+
+    pub const OWNER_IS_CHECKED: bool = true;
+
+    /// Opens for reading; fails on a link, and never blocks on a pipe.
+    pub fn open_no_follow(path: &std::path::Path) -> std::io::Result<fs::File> {
+        let flags = rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK;
+        fs::OpenOptions::new().read(true).custom_flags(flags.bits().cast_signed()).open(path)
+    }
 
     pub fn dir_name() -> String {
         format!("folderboard-{}", rustix::process::geteuid().as_raw())
@@ -44,9 +52,19 @@ mod os {
 }
 
 /// On Windows the temp folder already belongs to one user.
-#[cfg(not(unix))]
+#[cfg(windows)]
 mod os {
     use super::{fs, Metadata};
+    use std::os::windows::fs::OpenOptionsExt;
+
+    pub const OWNER_IS_CHECKED: bool = false;
+
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+
+    /// Opens the link itself instead of its target, so the caller sees it is not a file.
+    pub fn open_no_follow(path: &std::path::Path) -> std::io::Result<fs::File> {
+        fs::OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT).open(path)
+    }
 
     pub fn dir_name() -> String {
         "folderboard".into()
@@ -65,5 +83,5 @@ mod os {
     }
 }
 
-pub(crate) use os::is_mine;
 use os::{create_private, dir_name, is_private};
+pub(crate) use os::{is_mine, open_no_follow, OWNER_IS_CHECKED};

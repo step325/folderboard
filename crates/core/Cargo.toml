@@ -14,7 +14,7 @@ jiff = "0.2"
 tempfile = "3"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["fs", "process"] }
 
 [lints]
 workspace = true
