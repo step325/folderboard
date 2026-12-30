@@ -8,6 +8,8 @@ mod layout;
 mod platform;
 #[cfg(any(windows, test))]
 mod show_desktop;
+#[cfg(windows)]
+mod stand_in;
 mod store;
 mod tray;
 mod watch;

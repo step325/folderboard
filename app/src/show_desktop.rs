@@ -32,15 +32,14 @@ mod system {
     use std::time::{Duration, Instant};
 
     use tauri::{AppHandle, Manager, WebviewWindow};
-    use windows::core::w;
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowThreadProcessId, IsWindowVisible,
-        SetWindowPos, GW_HWNDPREV, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_EX_TOOLWINDOW, WS_POPUP,
+        GetClassNameW, GetForegroundWindow, GetWindow, GetWindowThreadProcessId, IsWindowVisible, SetWindowPos,
+        GW_HWNDPREV, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     };
 
     use super::{should_raise, Foreground};
+    use crate::stand_in::StandIn;
 
     const EVERY: Duration = Duration::from_millis(200);
     const LOADING: Duration = Duration::from_secs(3);
@@ -72,14 +71,16 @@ mod system {
                 let next = should_raise(raised, windows.values().any(is_behind), foreground);
                 if next != raised {
                     if next {
-                        stand_in.take_over(&app);
+                        let all: Vec<HWND> = windows.values().filter_map(|w| w.hwnd().ok()).collect();
+                        stand_in.relieve(&app, &all, None);
                     }
                     windows.values().for_each(|w| place(w, next));
                     (raised, attempts) = (next, 0);
                 } else if raised && attempts < MAX_ATTEMPTS && windows.values().any(is_behind) {
                     attempts += 1;
-                    stand_in.take_over(&app);
-                    windows.values().filter(|w| is_behind(w)).for_each(insist);
+                    for window in windows.values().filter(|w| is_behind(w)) {
+                        insist(&app, stand_in, window, &windows);
+                    }
                 }
             }
         });
@@ -96,41 +97,21 @@ mod system {
         }
     }
 
-    /// An invisible window that takes the place of the last used widget as the active window of
-    /// this program. Windows keeps that role also while another program has the keyboard, and
-    /// silently refuses to make the window that holds it topmost while the desktop is shown.
-    #[derive(Clone, Copy)]
-    struct StandIn(isize);
-
-    impl StandIn {
-        fn create() -> Self {
-            // SAFETY: a plain window of a system class, never shown, that lives as long as the program.
-            let window = unsafe {
-                let (style, x, y) = (WS_POPUP, 0, 0);
-                CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), w!(""), style, x, y, 0, 0, None, None, None, None)
-            };
-            Self(window.map_or(0, |hwnd| hwnd.0 as isize))
-        }
-
-        /// Does not touch the keyboard: `SetActiveWindow` acts only within this program unless
-        /// it is in the foreground, and here the desktop is.
-        fn take_over(self, app: &AppHandle) {
-            let result = app.run_on_main_thread(move || {
-                // SAFETY: the window was created on this thread; if that failed, null is refused.
-                let _ = unsafe { SetActiveWindow(HWND(self.0 as *mut _)) };
-            });
-            if let Err(e) = result {
-                eprintln!("folderboard: {e}");
-            }
-        }
-    }
-
     /// Another try for a widget still covered; a failure shows at the next check.
-    fn insist(window: &WebviewWindow) {
+    fn insist(app: &AppHandle, stand_in: StandIn, window: &WebviewWindow, others: &HashMap<String, WebviewWindow>) {
         let Ok(hwnd) = window.hwnd() else { return };
-        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-        // SAFETY: a plain call on a window handle, which Windows validates.
-        let _ = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
+        // Making another widget active takes the text input window away too.
+        let other = others.values().filter_map(|w| w.hwnd().ok()).find(|o| *o != hwnd);
+        stand_in.relieve(app, &[hwnd], other);
+        let raw = hwnd.0 as isize;
+        let result = app.run_on_main_thread(move || {
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            // SAFETY: a plain call on a window handle, which Windows validates.
+            let _ = unsafe { SetWindowPos(HWND(raw as *mut _), Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
+        });
+        if let Err(e) = result {
+            eprintln!("folderboard: {e}");
+        }
     }
 
     fn foreground() -> Foreground {
