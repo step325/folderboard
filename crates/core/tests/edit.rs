@@ -51,6 +51,7 @@ fn adds_to_existing_or_new_section() {
 fn rejects_text_that_would_break_the_file() {
     let bad = |t: &str| apply(SRC, &Edit::Add { role: Role::Me, text: t.into(), due: None });
     assert!(matches!(bad("a\n## Task"), Err(BoardError::InvalidText)));
+    assert!(matches!(bad("red \u{1b}[31m"), Err(BoardError::InvalidText)));
     assert!(matches!(bad("  "), Err(BoardError::InvalidText)));
     assert!(matches!(apply(SRC, &Edit::Recap("a\nb".into())), Err(BoardError::InvalidText)));
 }

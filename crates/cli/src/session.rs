@@ -3,11 +3,12 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+use folderboard_core::state_dir;
 use serde::{Deserialize, Serialize};
 
 const QUIET: Duration = Duration::from_secs(30 * 60);
 
-/// What the hooks remember about one agent session, kept in the temp folder.
+/// What the hooks remember about one agent session, kept in the private state folder.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Session {
     start: SystemTime,
@@ -17,7 +18,7 @@ pub struct Session {
 impl Session {
     /// Loads the session, starting it now when it is not known yet.
     pub fn load_or_start(id: &str) -> Self {
-        let known = fs::read(file(id)).ok().and_then(|b| serde_json::from_slice(&b).ok());
+        let known = file(id).and_then(|f| fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok());
         known.unwrap_or_else(|| {
             let fresh = Self { start: SystemTime::now(), reminded: None };
             fresh.save(id);
@@ -43,12 +44,13 @@ impl Session {
     }
 
     fn save(&self, id: &str) -> bool {
-        serde_json::to_vec(self).is_ok_and(|bytes| fs::write(file(id), bytes).is_ok())
+        let Some(path) = file(id) else { return false };
+        serde_json::to_vec(self).is_ok_and(|bytes| fs::write(path, bytes).is_ok())
     }
 }
 
-fn file(id: &str) -> PathBuf {
+fn file(id: &str) -> Option<PathBuf> {
     let mut hasher = DefaultHasher::new();
     id.hash(&mut hasher);
-    std::env::temp_dir().join(format!("folderboard-session-{:016x}.json", hasher.finish()))
+    Some(state_dir().ok()?.join(format!("session-{:016x}.json", hasher.finish())))
 }

@@ -34,9 +34,14 @@ pub fn run(cli: Cli) -> Result<(), CliError> {
     }
 }
 
+/// Replaces control characters: board text could otherwise drive the terminal.
+pub fn printable(text: &str) -> String {
+    text.chars().map(|c| if c.is_control() && c != '\n' { '\u{fffd}' } else { c }).collect()
+}
+
 /// Prints a line. A closed pipe (`folderboard show | head`) is not an error.
 pub fn say(text: &str) -> Result<(), CliError> {
-    match writeln!(std::io::stdout(), "{text}") {
+    match writeln!(std::io::stdout(), "{}", printable(text)) {
         Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => Err(e.into()),
         _ => Ok(()),
     }

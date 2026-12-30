@@ -41,3 +41,27 @@ fn finds_board_in_parents_and_never_overwrites() {
     assert_eq!(find_board(&deep).expect("found"), path);
     assert!(matches!(create(dir.path(), ""), Err(BoardError::Exists(_))));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_linked_board_is_never_read_or_written() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let secret = dir.path().join("secret.txt");
+    std::fs::write(&secret, "- [ ] private\n").expect("write");
+    let repo = dir.path().join("repo");
+    std::fs::create_dir(&repo).expect("mkdir");
+    let link = repo.join("BOARD.md");
+    std::os::unix::fs::symlink(&secret, &link).expect("symlink");
+    assert!(matches!(find_board(&repo), Err(BoardError::NoBoard)));
+    assert!(matches!(read(&link), Err(BoardError::NotRegular(_))));
+    assert!(matches!(update(&link, &[Edit::Remove("private".into())]), Err(BoardError::NotRegular(_))));
+    assert_eq!(std::fs::read_to_string(&secret).expect("read"), "- [ ] private\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_state_folder_is_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = folderboard_core::state_dir().expect("dir").metadata().expect("meta").permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+}

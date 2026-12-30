@@ -7,6 +7,7 @@ mod line;
 mod metrics;
 mod model;
 mod parse;
+mod private;
 mod store;
 
 pub use date::Date;
@@ -15,4 +16,5 @@ pub use error::BoardError;
 pub use metrics::Metrics;
 pub use model::{Board, Item, Role, Section, State};
 pub use parse::parse;
+pub use private::state_dir;
 pub use store::{create, find_board, read, update, BOARD_FILE};

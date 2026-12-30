@@ -13,5 +13,8 @@ serde.workspace = true
 jiff = "0.2"
 tempfile = "3"
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
 [lints]
 workspace = true

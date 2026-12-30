@@ -46,3 +46,18 @@ fn errors_are_reported_without_changes() {
     let (ok, _, _) = run(d, d, &["add", "task", "X", "@2027-02-30"], "");
     assert!(!ok);
 }
+
+#[test]
+fn control_characters_never_reach_the_terminal() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let d = dir.path();
+    let board = "# X\u{1b}]0;own\u{7}\n## Task\n- [ ] Pay \u{1b}[2J A\n- [ ] Pay \u{9b}31m B\n";
+    std::fs::write(d.join("BOARD.md"), board).expect("write");
+    let (_, out, _) = run(d, d, &["show"], "");
+    let (_, json, _) = run(d, d, &["show", "--json"], "");
+    let (_, _, err) = run(d, d, &["done", "pay"], "");
+    for text in [out, json, err] {
+        assert!(text.contains("Pay"), "{text:?}");
+        assert!(!text.chars().any(|c| c.is_control() && c != '\n'), "{text:?}");
+    }
+}

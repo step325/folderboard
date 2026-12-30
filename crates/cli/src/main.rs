@@ -16,7 +16,7 @@ fn main() -> ExitCode {
     match commands::run(args::Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("folderboard: {e}");
+            eprintln!("folderboard: {}", commands::printable(&e.to_string()));
             ExitCode::FAILURE
         }
     }

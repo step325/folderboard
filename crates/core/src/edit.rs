@@ -101,7 +101,7 @@ fn toggle(lines: &mut Lines, at: usize, text: &str) -> Result<(), BoardError> {
 
 fn single_line(text: &str) -> Result<&str, BoardError> {
     let t = text.trim();
-    if t.is_empty() || t.contains(['\n', '\r']) {
+    if t.is_empty() || t.contains(char::is_control) {
         return Err(BoardError::InvalidText);
     }
     Ok(t)
