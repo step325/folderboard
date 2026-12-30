@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widget",
+  "description": "What a widget window may do",
+  "windows": ["widget-*"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "allow-state",
+    "allow-toggle",
+    "allow-choose-folder",
+    "allow-create-board",
+    "allow-open-board",
+    "allow-set-color",
+    "allow-add-widget",
+    "allow-remove-widget"
+  ]
+}

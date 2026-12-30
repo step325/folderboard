@@ -1,0 +1,25 @@
+[package]
+name = "folderboard-cli"
+description = "Read and update BOARD.md from any agent or shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "folderboard"
+path = "src/main.rs"
+
+[dependencies]
+folderboard-core.workspace = true
+clap = { version = "4", features = ["derive"] }
+dirs = "6"
+ignore = "0.4"
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+tempfile = "3"
+thiserror.workspace = true
+
+[lints]
+workspace = true
