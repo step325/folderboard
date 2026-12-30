@@ -1,7 +1,6 @@
 import { el } from "./dom"
-import { daysUntil, orderOpen, orderSections, pace } from "./model"
-import type { Text } from "./text"
-import type { Board, Item, Metrics, Section } from "./types"
+import { daysUntil, deadlineText, dueText, orderOpen, orderSections, pace, trendText } from "../plasmoid/contents/code/model.mjs"
+import type { Board, Item, Metrics, Section, Text } from "./types"
 
 export type Toggle = (item: Item) => void
 
@@ -18,19 +17,12 @@ export function renderBoard(board: Board, metrics: Metrics, today: string, t: Te
   )
 }
 
-function deadline(days: number | null, t: Text): string | null {
-  if (days === null) return null
-  return days < 0 ? t.projectLate(-days) : t.projectDue(days)
-}
-
 /** One track: the fill is work done, the notch is time used. */
 function renderSchedule(m: Metrics, t: Text): HTMLElement | null {
-  const left = deadline(m.days_left, t)
+  const left = deadlineText(m.days_left, t)
   if (m.percent === null && left === null) return null
-  const trend = pace(m.gap)
-  const points = Math.abs(m.gap ?? 0)
-  const words = { none: null, even: t.onTrack, ahead: t.ahead(points), behind: t.behind(points) }[trend]
-  const box = el("section", { class: `schedule ${trend}` })
+  const words = trendText(m.gap, t)
+  const box = el("section", { class: `schedule ${pace(m.gap)}` })
   const figures = el(
     "p",
     { class: "figures" },
@@ -94,6 +86,5 @@ function renderItem(item: Item, today: string, t: Text, toggle: Toggle): HTMLEle
 
 function renderDue(due: string, today: string, t: Text): HTMLElement {
   const days = daysUntil(due, today)
-  const words = days < 0 ? t.late(-days) : days === 0 ? t.dueToday : t.dueIn(days)
-  return el("time", { datetime: due, title: due, class: days < 0 ? "late" : days <= 2 ? "soon" : "" }, words)
+  return el("time", { datetime: due, title: due, class: days < 0 ? "late" : days <= 2 ? "soon" : "" }, dueText(days, t))
 }

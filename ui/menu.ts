@@ -1,5 +1,5 @@
 import { button, el } from "./dom"
-import type { Text } from "./text"
+import type { Text } from "./types"
 
 export const COLORS = ["manila", "teal", "coral", "violet", "sky", "moss"]
 

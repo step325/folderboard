@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use folderboard_core::Role;
 
@@ -45,9 +47,23 @@ pub enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// Entry points called by the Plasma widget
+    #[command(hide = true, subcommand)]
+    Widget(WidgetCommand),
     /// Entry points called by agent hooks
     #[command(hide = true)]
     Hook { event: HookEvent },
+}
+
+/// Every command prints the folder's state as JSON, also after an error.
+#[derive(Debug, Subcommand)]
+pub enum WidgetCommand {
+    /// Wait until the board differs from `version`, for a minute at most
+    State { folder: PathBuf, version: Option<String> },
+    /// Flip done/to do for the item at `line`, if it still reads `text`
+    Toggle { folder: PathBuf, line: usize, text: String },
+    /// Create an empty board
+    Create { folder: PathBuf },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

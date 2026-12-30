@@ -1,8 +1,7 @@
 import { renderBoard } from "./board"
 import { button, el } from "./dom"
 import { renderMenu, type Actions } from "./menu"
-import type { Text } from "./text"
-import type { Item, View } from "./types"
+import type { Item, Text, View } from "./types"
 
 export interface Handlers extends Actions {
   toggle: (item: Item) => void

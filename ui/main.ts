@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { el } from "./dom"
-import { textFor } from "./text"
+import { textFor } from "../plasmoid/contents/code/text.mjs"
 import type { AppError, View } from "./types"
 import { renderWidget, type Handlers } from "./widget"
 

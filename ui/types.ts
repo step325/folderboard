@@ -1,3 +1,6 @@
+import type { textFor } from "../plasmoid/contents/code/text.mjs"
+
+export type Text = ReturnType<typeof textFor>
 export type ItemState = "todo" | "doing" | "done" | "blocked"
 export type Role = "task" | "me" | "client" | "other"
 

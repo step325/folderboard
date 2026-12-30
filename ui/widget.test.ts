@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest"
-import { daysUntil, orderOpen, pace } from "./model"
-import { textFor } from "./text"
+import { daysUntil, orderOpen, pace } from "../plasmoid/contents/code/model.mjs"
+import { textFor } from "../plasmoid/contents/code/text.mjs"
 import type { Item, View } from "./types"
 import { renderWidget, type Handlers } from "./widget"
 

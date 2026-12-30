@@ -1,11 +1,11 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use folderboard_core::{create, find_board, parse, read, update, Date, Edit, Metrics, State};
+use folderboard_core::{create, empty_board, find_board, parse, read, update, Date, Edit, Metrics, State};
 
 use crate::args::{Cli, Command};
 use crate::error::CliError;
-use crate::{agents, hook, summary};
+use crate::{agents, hook, summary, widget};
 
 /// Runs one command.
 pub fn run(cli: Cli) -> Result<(), CliError> {
@@ -27,6 +27,7 @@ pub fn run(cli: Cli) -> Result<(), CliError> {
         Command::Prune => edit(Edit::Prune),
         Command::Install { yes } => agents::install(yes),
         Command::Uninstall { yes } => agents::uninstall(yes),
+        Command::Widget(command) => widget::run(command),
         Command::Hook { event } => {
             hook::run(event);
             Ok(())
@@ -55,8 +56,7 @@ fn init(title: Option<String>) -> Result<(), CliError> {
     let dir = here()?;
     let folder = dir.file_name().map(|n| n.to_string_lossy().into_owned());
     let title = title.or(folder).unwrap_or_else(|| "Board".into());
-    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
-    let path = create(&dir, &format!("# {title}\n\n## Task\n\n## Me\n\n## Client\n"))?;
+    let path = create(&dir, &empty_board(&title))?;
     say(&format!("created {}", path.display()))
 }
 

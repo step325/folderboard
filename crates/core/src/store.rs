@@ -59,6 +59,12 @@ pub fn read(path: &Path) -> Result<String, BoardError> {
     Ok(text)
 }
 
+/// The text of a board with a title and no items.
+pub fn empty_board(title: &str) -> String {
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!("# {title}\n\n## Task\n\n## Me\n\n## Client\n")
+}
+
 /// Creates a new board, refusing to replace an existing one.
 pub fn create(dir: &Path, content: &str) -> Result<PathBuf, BoardError> {
     let path = dir.join(BOARD_FILE);

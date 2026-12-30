@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "step325" }],
+        "Category": "Tasks",
+        "Description": "Where a work folder stands: progress, deadlines, what is up to you",
+        "Description[it]": "A che punto è una cartella di lavoro: avanzamento, scadenze, cosa spetta a te",
+        "Icon": "view-calendar-tasks",
+        "Id": "io.github.step325.folderboard",
+        "License": "MIT",
+        "Name": "Folderboard",
+        "Version": "0.1.0",
+        "Website": "https://github.com/step325/folderboard"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

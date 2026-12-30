@@ -46,6 +46,14 @@ There are no packages yet for the first version: [build from source](#build).
 
 Start `folderboard-app` and pick a folder. The menu on each widget adds more widgets, changes the folder or the colour. Drag a widget by its tab, resize it from the bottom right corner. The tray icon has *Start at login*, which is off by default.
 
+### KDE Plasma
+
+There is also a native Plasma 6 widget, which you add from *Add or Manage Widgets* like any other. It needs the `folderboard` command (see [Build](#build)).
+
+```sh
+kpackagetool6 -t Plasma/Applet -i plasmoid    # use -u to update
+```
+
 ## Use it with your agent
 
 The `folderboard` command changes one line at a time, so an agent never has to load or rewrite the whole file:
@@ -104,6 +112,7 @@ Tests: `./tests/run_all_tests.sh`
 | `crates/core` | Format, calculations, safe writes |
 | `crates/cli` | The `folderboard` command, hooks, installer |
 | `app`, `ui` | The widgets (Tauri, TypeScript) |
+| `plasmoid` | The Plasma widget (QML), and the texts and rules it shares with `ui` |
 | `integrations` | Skill and OpenCode plugin |
 
 ## License

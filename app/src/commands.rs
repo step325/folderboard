@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use folderboard_core::{create, parse, read, update, Board, Date, Edit, Metrics, BOARD_FILE};
+use folderboard_core::{create, empty_board, parse, read, update, Board, Date, Edit, Metrics, BOARD_FILE};
 use serde::Serialize;
 use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -67,7 +67,7 @@ pub async fn choose_folder(app: AppHandle, window: WebviewWindow, store: State<'
 pub async fn create_board(window: WebviewWindow, store: State<'_, Store>) -> Result<View, AppError> {
     let dir = folder(&window, &store)?;
     let title = dir.file_name().map_or_else(|| "Board".into(), |n| n.to_string_lossy().into_owned());
-    create(&dir, &format!("# {title}\n\n## Task\n\n## Me\n\n## Client\n"))?;
+    create(&dir, &empty_board(&title))?;
     view(&window, &store)
 }
 

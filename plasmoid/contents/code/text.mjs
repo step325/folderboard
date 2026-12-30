@@ -1,7 +1,7 @@
-import type { Role } from "./types"
+// Shared by the app (TypeScript) and the Plasma widget (QML): keep it free of imports.
 
 const en = {
-  roles: { me: "For you", client: "Ask the client", task: "Tasks", other: "" } as Record<Role, string>,
+  roles: { me: "For you", client: "Ask the client", task: "Tasks", other: "" },
   menu: "Widget menu",
   change: "Change folder",
   open: "Open BOARD.md",
@@ -17,24 +17,25 @@ const en = {
   create: "Create BOARD.md",
   empty: "Nothing on the board yet. Add a task to BOARD.md, or ask your agent to.",
   allDone: "Everything here is done.",
-  done: (n: number) => (n === 1 ? "1 finished" : `${n} finished`),
+  done: (/** @type {number} */ n) => (n === 1 ? "1 finished" : `${n} finished`),
   blocked: "Blocked",
   dueToday: "today",
-  dueIn: (d: number) => (d === 1 ? "tomorrow" : `in ${d} days`),
-  late: (d: number) => (d === 1 ? "1 day late" : `${d} days late`),
-  projectDue: (d: number) => (d === 0 ? "Due today" : d === 1 ? "1 day left" : `${d} days left`),
-  projectLate: (d: number) => (d === 1 ? "1 day overdue" : `${d} days overdue`),
+  dueIn: (/** @type {number} */ d) => (d === 1 ? "tomorrow" : `in ${d} days`),
+  late: (/** @type {number} */ d) => (d === 1 ? "1 day late" : `${d} days late`),
+  projectDue: (/** @type {number} */ d) => (d === 0 ? "Due today" : d === 1 ? "1 day left" : `${d} days left`),
+  projectLate: (/** @type {number} */ d) => (d === 1 ? "1 day overdue" : `${d} days overdue`),
   onTrack: "On schedule",
-  ahead: (n: number) => `${n} points ahead of schedule`,
-  behind: (n: number) => `${n} points behind schedule`,
-  barLabel: (w: number, t: number | null) => `Work done ${w}%` + (t === null ? "" : `, time used ${t}%`),
+  ahead: (/** @type {number} */ n) => `${n} points ahead of schedule`,
+  behind: (/** @type {number} */ n) => `${n} points behind schedule`,
+  barLabel: (/** @type {number} */ w, /** @type {number | null} */ t) => `Work done ${w}%` + (t === null ? "" : `, time used ${t}%`),
   stale: "The board changed in the meantime. Here is the current version.",
   close: "Close",
+  settingsFolder: "Folder:",
+  noCommand: "The folderboard command is missing or out of date. Install the current version and the widget starts by itself.",
 }
 
-type Text = typeof en
-
-const it: Text = {
+/** @type {typeof en} */
+const it = {
   roles: { me: "Da fare tu", client: "Da chiedere al cliente", task: "Attività", other: "" },
   menu: "Menu del widget",
   change: "Cambia cartella",
@@ -64,11 +65,14 @@ const it: Text = {
   barLabel: (w, t) => `Lavoro fatto ${w}%` + (t === null ? "" : `, tempo usato ${t}%`),
   stale: "La board è cambiata nel frattempo. Questa è la versione attuale.",
   close: "Chiudi",
+  settingsFolder: "Cartella:",
+  noCommand: "Il comando folderboard manca o non è aggiornato. Installa la versione attuale e il widget parte da solo.",
 }
 
-/** Interface text for a browser language tag; English when not translated. */
-export function textFor(language: string): Text {
+/**
+ * Interface text for a language tag; English when not translated.
+ * @param {string} language
+ */
+export function textFor(language) {
   return language.toLowerCase().startsWith("it") ? it : en
 }
-
-export type { Text }

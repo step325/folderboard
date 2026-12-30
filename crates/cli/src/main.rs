@@ -7,6 +7,7 @@ mod error;
 mod hook;
 mod session;
 mod summary;
+mod widget;
 
 use std::process::ExitCode;
 
