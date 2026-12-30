@@ -1,9 +1,9 @@
 //! Connects the skill and hooks to the agents found on this computer.
 
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use folderboard_core::replace;
 use serde_json::{json, Map, Value};
 
 use crate::commands::say;
@@ -160,11 +160,5 @@ fn write(change: &Change) -> Result<(), CliError> {
     let path = &fs::canonicalize(path).unwrap_or_else(|_| path.clone());
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir).map_err(io(dir))?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(io(path))?;
-    tmp.write_all(content.as_bytes()).map_err(io(path))?;
-    if let Ok(meta) = fs::metadata(path) {
-        tmp.as_file().set_permissions(meta.permissions()).map_err(io(path))?;
-    }
-    tmp.persist(path).map_err(|e| CliError::Io { path: path.clone(), source: e.error })?;
-    Ok(())
+    Ok(replace(path, content)?)
 }

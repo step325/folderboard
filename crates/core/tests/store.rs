@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
 use folderboard_core::{create, find_board, parse, read, update, BoardError, Edit, Role};
@@ -6,16 +7,27 @@ use folderboard_core::{create, find_board, parse, read, update, BoardError, Edit
 fn concurrent_writers_lose_nothing() {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = create(dir.path(), "# X\n").expect("create");
+    let writing = AtomicBool::new(true);
     thread::scope(|s| {
+        // A widget reading all the time must neither block writers nor see half a file.
+        s.spawn(|| {
+            while writing.load(Ordering::Relaxed) {
+                assert!(read(&path).expect("read").starts_with("# X\n"));
+            }
+        });
+        let mut writers = Vec::new();
         for t in 0..8 {
             let path = &path;
-            s.spawn(move || {
+            writers.push(s.spawn(move || {
                 for n in 0..10 {
                     let add = Edit::Add { role: Role::Task, text: format!("t{t}-{n}"), due: None };
                     update(path, &[add]).expect("update");
                 }
-            });
+            }));
         }
+        let results: Vec<_> = writers.into_iter().map(|w| w.join()).collect();
+        writing.store(false, Ordering::Relaxed);
+        assert!(results.iter().all(Result::is_ok));
     });
     let board = parse(&read(&path).expect("read"));
     assert_eq!(board.sections[0].items.len(), 80);

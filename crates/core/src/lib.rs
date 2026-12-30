@@ -17,4 +17,4 @@ pub use metrics::Metrics;
 pub use model::{Board, Item, Role, Section, State};
 pub use parse::parse;
 pub use private::state_dir;
-pub use store::{create, find_board, read, update, BOARD_FILE};
+pub use store::{create, find_board, read, replace, update, BOARD_FILE};

@@ -1,5 +1,5 @@
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -11,6 +11,7 @@ use crate::{apply, BoardError, Edit};
 pub const BOARD_FILE: &str = "BOARD.md";
 
 const LOCK_TIMEOUT: Duration = Duration::from_secs(5);
+const SWAP_TIMEOUT: Duration = Duration::from_secs(2);
 
 fn io(path: &Path) -> impl FnOnce(std::io::Error) -> BoardError + '_ {
     move |source| BoardError::Io { path: path.to_owned(), source }
@@ -30,7 +31,10 @@ pub fn find_board(dir: &Path) -> Result<PathBuf, BoardError> {
 /// the home are trusted only within the repository that contains `dir`.
 fn search_path<'a>(dir: &'a Path, home: Option<&Path>, owner_is_checked: bool) -> Vec<&'a Path> {
     let end = |stop: &dyn Fn(&Path) -> bool| dir.ancestors().position(stop).map(|n| n + 1);
-    let in_home = end(&|d| Some(d) == home);
+    // Resolved first: Windows can spell one folder in several ways, such as `RUNNER~1`.
+    let real = |d: &Path| fs::canonicalize(d).ok();
+    let home = home.and_then(real);
+    let in_home = end(&|d| home.is_some() && real(d) == home);
     let depth = if owner_is_checked {
         in_home.unwrap_or(usize::MAX)
     } else {
@@ -60,7 +64,7 @@ pub fn create(dir: &Path, content: &str) -> Result<PathBuf, BoardError> {
     let path = dir.join(BOARD_FILE);
     let opened = OpenOptions::new().write(true).create_new(true).open(&path);
     let mut file = match opened {
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(BoardError::Exists(path)),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => return Err(BoardError::Exists(path)),
         other => other.map_err(io(&path))?,
     };
     file.write_all(content.as_bytes()).map_err(io(&path))?;
@@ -82,14 +86,27 @@ pub fn update(path: &Path, edits: &[Edit]) -> Result<String, BoardError> {
     Ok(after)
 }
 
-fn replace(path: &Path, content: &str) -> Result<(), BoardError> {
+/// Writes a file in one step, keeping its permissions: readers see the old or the new
+/// content, never a mix.
+pub fn replace(path: &Path, content: &str) -> Result<(), BoardError> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let mut tmp = tempfile::Builder::new().prefix(".board-").tempfile_in(dir).map_err(io(path))?;
     tmp.write_all(content.as_bytes()).map_err(io(path))?;
-    let permissions = fs::metadata(path).map_err(io(path))?.permissions();
-    tmp.as_file().set_permissions(permissions).map_err(io(path))?;
-    tmp.persist(path).map_err(|e| BoardError::Io { path: path.to_owned(), source: e.error })?;
-    Ok(())
+    if let Ok(meta) = fs::metadata(path) {
+        tmp.as_file().set_permissions(meta.permissions()).map_err(io(path))?;
+    }
+    let tmp = tmp.into_temp_path();
+    let deadline = Instant::now() + SWAP_TIMEOUT;
+    loop {
+        // Not `persist`: on Windows it fails while anyone is reading the file, `rename` does
+        // not. Antivirus and indexers can still hold it for a moment, hence the retries.
+        match fs::rename(&tmp, path) {
+            Err(e) if e.kind() == ErrorKind::PermissionDenied && cfg!(windows) && Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(10));
+            }
+            other => return other.map_err(io(path)),
+        }
+    }
 }
 
 /// Locks live outside the project, so its folder stays clean.
